@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Global Weather Dashboard</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Weather Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/weather-icons/2.1.0/css/weather-icons.min.css" />
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    :root {
+      --primary: #1a73e8;
+      --primary-dark: #0d47a1;
+      --card-bg: rgba(255, 255, 255, 0.94);
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+
+    body {
+      background: linear-gradient(135deg, #1a2980, #26d0ce);
+      color: #121826;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 25px;
+    }
+
+    @media (max-width: 900px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    header {
+      grid-column: 1 / -1;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-size: 2.4rem;
+      color: white;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    header p {
+      color: rgba(255, 255, 255, 0.85);
+      margin-top: 8px;
+    }
+
+    /* Map */
+    #map {
+      height: 400px;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      background: #eee;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 200px;
+      display: flex;
+      background: var(--card-bg);
+      border-radius: 50px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .search-box input {
+      flex: 1;
+      padding: 14px 20px;
+      border: none;
+      outline: none;
+      font-size: 1rem;
+    }
+
+    .search-box button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 0 22px;
+      cursor: pointer;
+      font-size: 1.1rem;
+    }
+
+    .unit-toggle {
+      display: flex;
+      background: var(--card-bg);
+      border-radius: 50px;
+      padding: 5px;
+      box-shadow: var(--shadow);
+    }
+
+    .unit-btn {
+      background: none;
+      border: none;
+      padding: 8px 16px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 50px;
+    }
+
+    .unit-btn.active {
+      background: var(--primary);
+      color: white;
+    }
+
+    /* Weather Display */
+    .weather-card {
+      background: var(--card-bg);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .weather-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .weather-header i {
+      color: var(--primary);
+      font-size: 1.6rem;
+    }
+
+    .location-name {
+      font-size: 1.6rem;
+      font-weight: 600;
+    }
+
+    .weather-icon {
+      font-size: 4.5rem;
+      text-align: center;
+      margin: 16px 0;
+      color: var(--primary);
+    }
+
+    .temp {
+      text-align: center;
+      font-size: 3.2rem;
+      font-weight: 700;
+      margin: 10px 0;
+      color: var(--primary-dark);
+    }
+
+    .desc {
+      text-align: center;
+      text-transform: capitalize;
+      margin-bottom: 20px;
+      font-size: 1.3rem;
+    }
+
+    .details {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .detail {
+      text-align: center;
+      padding: 12px;
+      background: rgba(26, 115, 232, 0.06);
+      border-radius: 12px;
+    }
+
+    .detail i {
+      font-size: 1.4rem;
+      color: var(--primary);
+      margin-bottom: 6px;
+    }
+
+    .message {
+      padding: 16px;
+      border-radius: 12px;
+      margin: 16px 0;
+      text-align: center;
+      display: none;
+    }
+
+    .error { background: #ffebee; color: #c62828; }
+    .loading { background: #e3f2fd; color: var(--primary-dark); }
+
+    footer {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: rgba(255,255,255,0.7);
+      margin-top: 30px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1><i class="fas fa-cloud-sun"></i> Interactive Global Weather</h1>
+      <p>Click anywhere on the map or search a city to get real-time weather</p>
+    </header>
+
+    <div id="map"></div>
+
+    <div class="weather-section">
+      <div class="controls">
+        <div class="search-box">
+          <input type="text" id="city-input" placeholder="e.g., Tokyo, New York..." />
+          <button id="search-btn"><i class="fas fa-search"></i></button>
+        </div>
+        <div class="unit-toggle">
+          <button class="unit-btn active" data-unit="metric">°C</button>
+          <button class="unit-btn" data-unit="imperial">°F</button>
+        </div>
+      </div>
+
+      <div class="message" id="message"></div>
+
+      <div class="weather-card" id="weather-card" style="display:none;">
+        <div class="weather-header">
+          <i class="fas fa-map-marker-alt"></i>
+          <div class="location-name" id="location-name">—</div>
+        </div>
+        <div class="weather-icon" id="weather-icon"><i class="wi wi-day-sunny"></i></div>
+        <div class="temp" id="temp">—</div>
+        <div class="desc" id="desc">—</div>
+        <div class="details" id="details"></div>
+      </div>
+    </div>
+
+    <footer>
+      Powered by OpenWeatherMap & OpenStreetMap | © 2025
+    </footer>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    const API_KEY = 'YOUR_OPENWEATHER_API_KEY'; // 🔑 Replace this!
+    let currentUnit = 'metric';
+
+    // DOM
+    const mapEl = document.getElementById('map');
+    const cityInput = document.getElementById('city-input');
+    const searchBtn = document.getElementById('search-btn');
+    const unitButtons = document.querySelectorAll('.unit-btn');
+    const weatherCard = document.getElementById('weather-card');
+    const messageEl = document.getElementById('message');
+    const locationNameEl = document.getElementById('location-name');
+    const tempEl = document.getElementById('temp');
+    const descEl = document.getElementById('desc');
+    const iconEl = document.getElementById('weather-icon');
+    const detailsEl = document.getElementById('details');
+
+    // Initialize map centered on the world
+    const map = L.map('map').setView([20, 0], 2);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Add click listener to get weather at clicked point
+    map.on('click', (e) => {
+      const { lat, lng } = e.latlng;
+      fetchWeatherByCoords(lat, lng);
+    });
+
+    // Unit toggle
+    unitButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        unitButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentUnit = btn.dataset.unit;
+        // Re-fetch last known location if available
+        if (lastCoords) {
+          fetchWeatherByCoords(lastCoords.lat, lastCoords.lon);
+        }
+      });
+    });
+
+    // Last clicked/fetched coordinates
+    let lastCoords = null;
+
+    // Fetch weather by coordinates
+    async function fetchWeatherByCoords(lat, lng) {
+      lastCoords = { lat, lon };
+      showMessage('Fetching weather... <i class="fas fa-spinner fa-spin"></i>', 'loading');
+
+      try {
+        const url = `https://api.openweathermap.org/data/3.0/onecall?lat=${lat}&lon=${lng}&appid=${API_KEY}&units=${currentUnit}&exclude=minutely,hourly,alerts`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Weather data unavailable');
+        const data = await res.json();
+
+        // Reverse geocode for location name
+        const geoUrl = `https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lng}&limit=1&appid=${API_KEY}`;
+        const geoRes = await fetch(geoUrl);
+        const geoData = await geoRes.json();
+        const placeName = geoData[0] 
+          ? `${geoData[0].name}, ${geoData[0].country}`
+          : `(${lat.toFixed(2)}, ${lng.toFixed(2)})`;
+
+        displayWeather(data.current, placeName);
+      } catch (err) {
+        console.error(err);
+        showError('Could not fetch weather. Try another location.');
+      }
+    }
+
+    // Display weather
+    function displayWeather(current, placeName) {
+      const unit = currentUnit === 'metric' ? '°C' : '°F';
+      const windUnit = currentUnit === 'metric' ? 'm/s' : 'mph';
+
+      locationNameEl.textContent = placeName;
+      tempEl.innerHTML = `${Math.round(current.temp)}<span style="font-size:1.4rem;">${unit}</span>`;
+      descEl.textContent = current.weather[0].description;
+      iconEl.innerHTML = `<i class="wi wi-owm-${current.weather[0].id}"></i>`;
+
+      detailsEl.innerHTML = `
+        <div class="detail"><i class="fas fa-tint"></i><div>Humidity<br><strong>${current.humidity}%</strong></div></div>
+        <div class="detail"><i class="fas fa-wind"></i><div>Wind<br><strong>${current.wind_speed} ${windUnit}</strong></div></div>
+        <div class="detail"><i class="fas fa-compress-alt"></i><div>Pressure<br><strong>${current.pressure} hPa</strong></div></div>
+        <div class="detail"><i class="fas fa-eye"></i><div>Visibility<br><strong>${(current.visibility / 1000).toFixed(1)} km</strong></div></div>
+      `;
+
+      weatherCard.style.display = 'block';
+      hideMessage();
+    }
+
+    // Search by city
+    async function searchByCity(city) {
+      showMessage('Searching location... <i class="fas fa-spinner fa-spin"></i>', 'loading');
+      try {
+        const geoUrl = `https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(city)}&limit=1&appid=${API_KEY}`;
+        const res = await fetch(geoUrl);
+        const data = await res.json();
+        if (!data || data.length === 0) throw new Error('City not found');
+        const { lat, lon } = data[0];
+        map.setView([lat, lon], 8);
+        fetchWeatherByCoords(lat, lon);
+      } catch (err) {
+        showError('City not found. Try another name.');
+      }
+    }
+
+    // UI Helpers
+    function showMessage(text, type) {
+      messageEl.className = `message ${type}`;
+      messageEl.innerHTML = text;
+      messageEl.style.display = 'block';
+    }
+
+    function hideMessage() {
+      messageEl.style.display = 'none';
+    }
+
+    function showError(msg) {
+      showMessage(msg, 'error');
+      weatherCard.style.display = 'none';
+    }
+
+    // Events
+    searchBtn.addEventListener('click', () => {
+      const city = cityInput.value.trim();
+      if (city) searchByCity(city);
+    });
+
+    cityInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        const city = cityInput.value.trim();
+        if (city) searchByCity(city);
+      }
+    });
+
+    // Initialize with a default location (e.g., London)
+    window.addEventListener('load', () => {
+      fetchWeatherByCoords(51.5074, -0.1278); // London
+      map.setView([51.5074, -0.1278], 5);
+    });
+  </script>
+</body>
+</html>
